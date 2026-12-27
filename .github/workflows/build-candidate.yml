@@ -5,7 +5,7 @@ permissions:
   contents: read
   packages: write
 concurrency:
-  group: sonoff-local-candidate-d885ac8
+  group: sonoff-local-candidate-45cc856
   cancel-in-progress: false
 jobs:
   candidate:
@@ -14,9 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          # Exact source proven by P051 v1.4.10 CI 52188798490. Workflows only
-          # differ on the latest main; build the accepted source itself.
-          ref: d885ac8c53faada12386b2514f508fe1df566ee2
+          # Exact license-only source; actual platform retest run 52190344696.
+          # Candidate only until both platform and registry checks pass.
+          ref: 45cc856fbe7bb940e280670e48f0b21719ee306f
           persist-credentials: false
       - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
         with:
@@ -36,7 +36,7 @@ jobs:
           context: .
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: ghcr.io/thingspanel/thingspanel-connector-sonoff-local:candidate-d885ac8
+          tags: ghcr.io/thingspanel/thingspanel-connector-sonoff-local:candidate-45cc856
           provenance: false
           sbom: false
       - name: Verify actual registry manifest and capture digest
