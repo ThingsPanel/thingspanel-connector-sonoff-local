@@ -1,0 +1,3 @@
+# License scope
+
+ThingsPanel-owned first-party implementation of the TP-819-v2 P051 free base, limited to the currently implemented SONOFF OpenEdge MINI-1GSP/PRO-2GSP read-only meter (not unvalidated PRO-4GSP), is licensed under Apache-2.0 by the project rights holder. This grant excludes third-party material, separately licensed SDK/dependencies, vendor documents, paid/frozen features, and unimplemented or unsupported functionality. All applicable third-party licenses and notices remain in licenses/. This is a source license only, not device access permission, hardware certification, market publication, or a grant of vendor rights.
