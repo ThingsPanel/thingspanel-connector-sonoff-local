@@ -1,0 +1,15 @@
+License scope
+
+This repository contains modified components derived from ThingsPanel HTTP Poll
+Connector at 3ec596cec9895751b5aa761e08f36868b3ef9adf, licensed under Apache-2.0.
+The original Apache-2.0 license is at licenses/p001-derived-APACHE-2.0.txt and
+the source attribution and modification notice is in NOTICE.
+
+The newly developed P051 SONOFF connector material is not covered by a new
+general open-source grant in this repository. The rights holder authorized
+publication of the source but has not yet specified a separate license for these
+additions. All applicable rights to the new material remain reserved pending
+that decision. This statement does not restrict the rights granted by Apache-2.0
+over the inherited P001 material or the separate rights granted for dependencies.
+
+The exact SDK v1.1.0 and third-party licenses/scopes are in licenses/.

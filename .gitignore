@@ -1,0 +1,9 @@
+.DS_Store
+*.test
+coverage.out
+/sonoff-local
+/mock-service
+.env
+
+__pycache__/
+*.pyc
