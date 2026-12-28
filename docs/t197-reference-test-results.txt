@@ -1,0 +1,9 @@
+Exact approved base: 4b881515c2c779060d3d788ef17e9f68e2c3ce3d
+GOMAXPROCS=2 go test -race -p 2 -count=1 ./...
+GOMAXPROCS=2 go vet -p 2 ./...
+ok  	github.com/ThingsPanel/thingspanel-connector-sonoff-local	1.509s
+?   	github.com/ThingsPanel/thingspanel-connector-sonoff-local/cmd/mock-service	[no test files]
+?   	github.com/ThingsPanel/thingspanel-connector-sonoff-local/internal/fixture	[no test files]
+ok  	github.com/ThingsPanel/thingspanel-connector-sonoff-local/internal/t197reference	1.138s
+go vet PASS
+T197 reference only: pure decoder; existing model/method rejection retained. No plugin network access, image, actual v1.4.10, hardware or marketplace gate.

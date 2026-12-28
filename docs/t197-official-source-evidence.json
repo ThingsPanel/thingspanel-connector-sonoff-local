@@ -1,0 +1,38 @@
+{
+  "QuickStart": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_QuickStart",
+    "sha256": "476b65ce14983b43705a8b900282402bf233d412537d939f9f7bbd22c8dd120b"
+  },
+  "Sonoff": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_Sonoff",
+    "sha256": "c10f1cb526eb01ed6ac1635a6683041b550d51f7494fcd86eaca1665fab1621c"
+  },
+  "Changelog": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_Changelog",
+    "sha256": "ce43cb48cadb7796a41911b86a679bbec3a20b31fdc7c049f3ba62486ba1fea9"
+  },
+  "RPCChannels": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_RPCChannels",
+    "sha256": "72e56736ed88a66ca0bead26470c83efd5c3792f984de9aaba3b732e16c630de"
+  },
+  "EnergyMeter": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_EnergyMeter",
+    "sha256": "523fa604730e94b696752bf90b9736ce1bc38471eafc6fe79a66570bb0f0d598"
+  },
+  "Authentication": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_Authentication",
+    "sha256": "48b6ef2db63bc9cb50fc5b675d0c677bf4048e708b66c0b087ed7322344c6cbc"
+  },
+  "RPCProtocol": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_RPCProtocol",
+    "sha256": "48e8ed72386e97c18793c287bc8d7ecc8273825b24ca01a23b686ce608b3c0c6"
+  },
+  "Welcome": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_Welcome",
+    "sha256": "1a3c0824a316410651d5998d91f0848a38780bd721e279ba60eaa481ef99239d"
+  },
+  "ComponentConcept": {
+    "url": "https://help.sonoff.tech/docs/PRO-3PCT120_ComponentConcept",
+    "sha256": "743adbe817a134ba2b6de55f40e540c1077b67395fb80421c5325bac1bc55c56"
+  }
+}
