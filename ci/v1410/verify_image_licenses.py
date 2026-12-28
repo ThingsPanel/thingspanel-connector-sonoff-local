@@ -14,7 +14,7 @@ for arch,m in d['platforms'].items():
                 subprocess.run(['docker','cp',cid+':'+remote,str(dst)],check=True,stdout=subprocess.DEVNULL)
                 b=dst.read_bytes();assert b==pathlib.Path(src).read_bytes(),remote;rec[remote]={'sha256':hashlib.sha256(b).hexdigest(),'source':src};dst.unlink()
             for license in ('LICENSE','PATENTS'):
-                remote='/licenses/third-party/go-build-toolchain-'+license+'.txt'
+                remote='/licenses/go-stdlib-'+license+'.txt'
                 subprocess.run(['docker','cp',cid+':'+remote,str(dst)],check=True,stdout=subprocess.DEVNULL)
                 b=dst.read_bytes();assert b,remote;rec[remote]={'sha256':hashlib.sha256(b).hexdigest(),'source':'actual build toolchain'};dst.unlink()
     finally: subprocess.run(['docker','rm',cid],check=True,stdout=subprocess.DEVNULL)
