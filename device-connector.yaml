@@ -2,11 +2,11 @@ apiVersion: device-connector/v1alpha1
 kind: DeviceConnectorManifest
 metadata:
   name: sonoff-local
-  displayName: "SONOFF OpenEdge 本地采集（只读）"
+  displayName: "SONOFF OpenEdge 本地监测与开关控制"
   connectorKey: sonoff-local
-  version: "1.0.1"
+  version: "1.0.2"
 spec:
-  image: registry.example.com/thingspanel/sonoff-local:1.0.1
+  image: registry.example.com/thingspanel/sonoff-local:1.0.2
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/sonoff-local/"

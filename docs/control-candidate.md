@@ -27,12 +27,12 @@
 - 命令去重在当前进程 24 小时内、上限4096条，容量满失败关闭；跨进程持久化去重未实现，不能承诺跨重启任意重放防御。实际 CE 要使用唯一 messageId、不重投已确认命令，设备控制仍须 operator opt-in。无自动重试。单 origin 同时最多一个控制，四个全局 worker，无待执行队列。
 
 ## 实际测试范围
-Go race、全部现有采集合成回归、独立模拟控制夹具：MINI 通道1、PRO 逻辑1/2 的正确索引；错误通道、错误型号、拒绝授权、无认证 mutation、HTTP/RPC 错误、错误 ack、重复键、读回值不符；严格报文、绑定/租户/token/实际 CE 号/状态与 opt-in、重复行、撤销租约。实际 loopback Mosquitto MQTT 和合成 SDK 服务验证 stock topic、Bearer 请求、正确 ACK、重复消息不执行和撤销后无动作。Mosquitto 仅模拟 MQTT wire，非 stock CE 认证 ACL；不访问生产服务，未访问真机。平台实际命令链验收、硬件独立验证、发布审核都待办。 
+Go race、全部现有采集合成回归、独立模拟控制夹具：MINI 通道1、PRO 逻辑1/2 的正确索引；错误通道、错误型号、拒绝授权、无认证 mutation、HTTP/RPC 错误、错误 ack、重复键、读回值不符；严格报文、绑定/租户/token/实际 CE 号/状态与 opt-in、重复行、撤销租约。实际 loopback Mosquitto MQTT 和合成 SDK 服务验证 stock topic、Bearer 请求、正确 ACK、重复消息不执行和撤销后无动作。Mosquitto 仅模拟 MQTT wire，非 stock CE 认证 ACL；不访问生产服务，未访问真机。平台实际命令链验收于 2026-12-28 完成，见 docs/acceptance-v1.0.2.md；硬件独立验证及正式发布审核仍待办。
 
-## Stock v1.4.10 验收工作流（候选，尚未远程执行）
+## Stock v1.4.10 验收工作流（候选，已通过合成设备平台实际验收）
 隔离分支在核对 main f67aaf697bcee210f99cd99a26c9b4d3697e567b 后重放已发布 stock 1.0.1 的兼容提交与控制增量；两基线没有 Go 或许可文本差异。既有 read-only 兼容工作流和旧测试脚本保留。相同已注册 `acceptance-v1410.yml` 增加仅候选分支可触发的 `control-acceptance` job，独立 contents:read、仅构建本地镜像、无 registry/market 写入。Linux ephemeral runner 固定 v1.4.10 官方安装树、AMD64 官方 Agent SHA、专用本地签名试验目录。
 - 初次按空控制白名单安装，检查 required CIDR/禁止 /0、实际非 root 激活和镜像策略。三份模拟设备授权绑定并验收原有全部数值、历史、在线；第三份真实能写的 PRO2 fixture 专作不授权反例。
 - 通过官方 install config 更新确切两绑定的 control assets，验证运行镜像与注入的确切配置；broker scope 更新。真实 CE-issued device MQTT credential 验证自己的 QoS1 scope grant、外国绑定及通配 scope 0x80 denial。Paho 回执 Error()==nil 不能代替实际 QoS1；如 scope 尚未同步，后续轮询重试订阅且不妨碍监测。
 - 两个型号经真正 CE native command API，获取并查询 durable command receipt；独立 fixture observer 验证各自精确通道实际变化仅一次、其它通道不受影响；同时通过真实 tenant API 检查 fresh current 和历史记录。控制前后原遥测链独立验证。
 - opted-out binding、foreign tenant、撤销 protocol opt-in 的命令都必须不成功且独立 fixture 未变化；最终原生解绑后刷新 broker scope，旧 credential/command scope 不再获得命令权限，删除 ID 的 command 不可提交。仅上传硬编码通过/失败门槛，真实凭据及原始日志不上传。
-- 本地已验实际控制 fixture（显式 lab flag，observer 仅 loopback）、独立 TCP MQTT SUBACK 0x80→1 测试、真实 loopback MQTT 与 mock SDK API、Go race/vet/build、Python/Bash/JSON/YAML 静态。没有远程推送，没有真实官方 stock CI 运行号，无真机/发布。源代码增量授权详见 LICENSE_SCOPE.md，准许 draft-only 验证；不能把这个测试定义当成测试结果。
+- 本地已验实际控制 fixture（显式 lab flag，observer 仅 loopback）、独立 TCP MQTT SUBACK 0x80→1 测试、真实 loopback MQTT 与 mock SDK API、Go race/vet/build、Python/Bash/JSON/YAML 静态。实际 stock CI 52276615577 attempt 1 通过，测试源 e392be371bde645638bbb7dced07e6ee92015b78，见 docs/acceptance-v1.0.2.md；无真机/正式发布。源代码增量授权详见 LICENSE_SCOPE.md，准许 draft-only 验证；不能把这个测试定义当成测试结果。

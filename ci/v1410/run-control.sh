@@ -123,8 +123,17 @@ STAGE=official-agent-checksum
 printf '%s  %s\n' 'baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656' "$BASE/private/tp-agent-linux-amd64" | sha256sum -c --status
 chmod 700 "$BASE/private/tp-agent-linux-amd64"
 note 'PASS official unmodified linux/amd64 Agent SHA256 baf9c6f92c012e97fe4797d029ffd16b3484ccbbcb097ff580699ccd08473656 (release plugin-connectors-v1.0.2; architecture-specific binary, no embedded VCS revision)'
-# Local uniquely named image from the exact checkout; no registry publication.
-step build-local-control-candidate docker build --platform linux/amd64 -t "$TP819_PROJECT-p051:local" "$REPO"
+# Exact package verification workflow can supply the already independently
+# pulled & loaded amd64 config. Otherwise build locally; never publish here.
+if [[ -n "${TP819_CONTROL_STOCK_CONFIG:-}" || -n "${TP819_CONTROL_STOCK_REF:-}" ]]; then
+    [[ "$TP819_CONTROL_STOCK_CONFIG" =~ ^sha256:[0-9a-f]{64}$ ]]
+    [[ "$TP819_CONTROL_STOCK_REF" =~ ^ghcr.io/thingspanel/thingspanel-connector-sonoff-local@sha256:[0-9a-f]{64}$ ]]
+    [[ $(docker image inspect "$TP819_CONTROL_STOCK_CONFIG" --format '{{.Id}}') == "$TP819_CONTROL_STOCK_CONFIG" ]]
+    step tag-verified-packaged-control-image docker tag "$TP819_CONTROL_STOCK_CONFIG" "$TP819_PROJECT-p051:local"
+    note "PASS exact public candidate reference $TP819_CONTROL_STOCK_REF config $TP819_CONTROL_STOCK_CONFIG"
+else
+    step build-local-control-candidate docker build --platform linux/amd64 -t "$TP819_PROJECT-p051:local" "$REPO"
+fi
 STAGE=image-policy
 IMAGE=$(docker image inspect "$TP819_PROJECT-p051:local" --format '{{.Id}}')
 [[ "$IMAGE" =~ ^sha256:[0-9a-f]{64}$ ]]
@@ -133,7 +142,12 @@ import json,subprocess,sys
 x=json.loads(subprocess.check_output(['docker','image','inspect',sys.argv[1]]))[0]; assert x['Os']=='linux' and x['Architecture']=='amd64'
 c=x['Config']; assert c.get('User')=='65534:65534' and c.get('Entrypoint')==['/app'] and not any(c.get(k) for k in ('Labels','Volumes','OnBuild','Cmd'))
 PYIMAGE
-note "PASS exact locally built control candidate image $IMAGE linux/amd64 UID/GID 65534:65534"
+if [[ -n "${TP819_CONTROL_STOCK_CONFIG:-}" ]]; then
+    [[ "$IMAGE" == "$TP819_CONTROL_STOCK_CONFIG" ]]
+    note "PASS exact public control candidate image $IMAGE linux/amd64 UID/GID 65534:65534"
+else
+    note "PASS exact locally built control candidate image $IMAGE linux/amd64 UID/GID 65534:65534"
+fi
 # Signed operator catalog with a unique key for this disposable runner only.
 step lab-signing-key openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256 -out "$BASE/private/trust/lab-only-key.pem"
 step lab-public-root openssl pkey -in "$BASE/private/trust/lab-only-key.pem" -pubout -out "$BASE/private/trust/lab-only-root.pem"
