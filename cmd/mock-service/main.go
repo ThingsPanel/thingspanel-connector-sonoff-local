@@ -13,9 +13,16 @@ func main() {
 	if host == "" {
 		host = "127.0.0.1"
 	}
+	lab := os.Getenv("MOCK_CONTROL_LAB") == "1"
 	for i, m := range []string{"MINI-1GSP", "PRO-2GSP", "PRO-4GSP"} {
 		addr := fmt.Sprintf("%s:%d", host, 18081+i)
-		go func() { log.Fatal(http.ListenAndServe(addr, &fixture.Device{Model: m})) }()
+		d := &fixture.Device{Model: m, ControlLab: lab && m != "PRO-4GSP"}
+		go func() { log.Fatal(http.ListenAndServe(addr, d)) }()
+	}
+	if lab {
+		// Separate, real controllable simulator but intentionally unauthorized CE binding.
+		d := &fixture.Device{Model: "PRO-2GSP", MACAddress: "aabbccddee11", ControlLab: true}
+		go func() { log.Fatal(http.ListenAndServe(fmt.Sprintf("%s:18084", host), d)) }()
 	}
 	select {}
 }

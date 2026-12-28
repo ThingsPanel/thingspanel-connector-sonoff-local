@@ -27,7 +27,14 @@ func main() {
 	}
 	h := newHandler(info)
 	h.allowedCIDRs = allowed
+	assets, err := parseControlAssets(os.Getenv("SONOFF_CONTROL_ASSETS"))
+	if err != nil {
+		slog.Error("invalid control assets configuration")
+		os.Exit(1)
+	}
+	h.controlAssets = assets
 	server := sdk.NewServer(info, h)
+	h.platform = server.Platform()
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()
 	go h.runTelemetry(ctx)

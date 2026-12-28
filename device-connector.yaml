@@ -2,11 +2,11 @@ apiVersion: device-connector/v1alpha1
 kind: DeviceConnectorManifest
 metadata:
   name: sonoff-local
-  displayName: "SONOFF OpenEdge 本地采集（只读）"
+  displayName: "SONOFF OpenEdge 本地监测与开关控制"
   connectorKey: sonoff-local
-  version: "1.0.0"
+  version: "1.0.2"
 spec:
-  image: registry.example.com/thingspanel/sonoff-local:1.0.0
+  image: registry.example.com/thingspanel/sonoff-local:1.0.2
   httpPort: 9001
   healthCheckPath: /health
   mqttTopicPrefix: "plugin/sonoff-local/"
@@ -18,7 +18,9 @@ spec:
     LOG_LEVEL: "info"
     SERVICE_SYNC_INTERVAL: "60s"
     # Operator must replace with actual approved device/API target CIDRs.
-    SONOFF_ALLOWED_CIDRS: "192.0.2.10/32"
+    SONOFF_ALLOWED_CIDRS: ""
+    # Optional exact stock platform binding IDs -> tenant/device_number/remote_id/endpoint. Default disabled.
+    SONOFF_CONTROL_ASSETS: ""
   resources:
     cpuRequest: "100m"
     memoryRequest: "64Mi"

@@ -1,0 +1,52 @@
+{
+  "id": "sonoff-local",
+  "version": "1.0.2",
+  "kind": "service",
+  "description": "SONOFF local scoped on/off control lab candidate",
+  "image_id": "__IMAGE_ID__",
+  "image_platform": "linux/amd64",
+  "entrypoint": "/app",
+  "args": [],
+  "env": [
+    "CONNECTOR_SERVICE_IDENTIFIER=sonoff-local",
+    "THINGSPANEL_BACKEND_URL=http://backend:9999",
+    "CONNECTOR_INSTANCE_ID=sonoff-local-lab-1",
+    "TP_MQTT_BROKER=tcp://mosquitto:1883"
+  ],
+  "health": {
+    "port": 9001,
+    "path": "/health"
+  },
+  "platform": {
+    "binding": "none",
+    "service_identifier": "sonoff-local",
+    "http_port": 9001,
+    "service_plugin": {
+      "name": "sonoff-local",
+      "service_type": 2,
+      "description": "SONOFF local scoped on/off control lab candidate",
+      "config": {
+        "sub_topic_prefix": "plugin/sonoff-local/",
+        "http_address": "{alias}:{http_port}"
+      }
+    },
+    "network_alias": "sonoff-local"
+  },
+  "identity": {
+    "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
+  },
+  "env_user": {
+    "SONOFF_ALLOWED_CIDRS": {
+      "required": true,
+      "secret": false,
+      "description": "Operator-approved exact device/API CIDRs, comma separated; /0 forbidden; no management/metadata networks. Explicit value required.",
+      "pattern": "[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])(?: *, *[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))*"
+    },
+    "SONOFF_CONTROL_ASSETS": {
+      "required": false,
+      "secret": false,
+      "description": "Exact explicitly approved test binding map. Default disabled.",
+      "default": "{}"
+    }
+  }
+}

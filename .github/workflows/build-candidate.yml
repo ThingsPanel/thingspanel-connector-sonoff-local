@@ -9,6 +9,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   candidate:
+    if: github.ref_name != 'tp819/p051-optin-relay-control'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -53,3 +54,101 @@ jobs:
           assert sorted((x['platform']['os'], x['platform']['architecture']) for x in m['manifests']) == [('linux','amd64'),('linux','arm64')]
           PY
           printf 'Image: %s\nSource revision: %s\n' "$REF" "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+  control-v102-candidate:
+    # Separate draft-only branch. Never run/push the historical pinned job here.
+    if: github.ref_name == 'tp819/p051-optin-relay-control'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version-file: go.mod
+      - name: Exact source, tests and immutable candidate-tag preflight
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code
+          go test -race -count=1 ./... && go vet ./... && go build ./...
+          python3 ci/v1410/check_new_control_tag.py "candidate-control-1.0.2-$GITHUB_SHA"
+      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build unique TEST-ONLY control candidate dual-architecture index
+        id: publish-control
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ghcr.io/thingspanel/thingspanel-connector-sonoff-local:candidate-control-1.0.2-${{ github.sha }}
+          provenance: false
+          sbom: false
+      - name: Anonymous exact-pull stock importer and both architecture license verification
+        env:
+          DIGEST: ${{ steps.publish-control.outputs.digest }}
+        run: |
+          set -euo pipefail
+          [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]
+          REF="ghcr.io/thingspanel/thingspanel-connector-sonoff-local@$DIGEST"
+          installer="$RUNNER_TEMP/stock-installer"
+          git init -q "$installer"
+          git -C "$installer" remote add origin https://github.com/ThingsPanel/thingspanel-installer.git
+          git -C "$installer" fetch --depth=1 origin refs/tags/v1.4.10
+          actual=$(git -C "$installer" rev-parse 'FETCH_HEAD^{commit}')
+          test "$actual" = a2c8b50b8caea78b704056494ee2a0445151c03b
+          git -C "$installer" checkout -q --detach "$actual"
+          python3 ci/v1410/verify_stock_archive.py "$REF" "$RUNNER_TEMP/control-archives" "$installer"
+          python3 - "$RUNNER_TEMP/control-archives/stock-archive-evidence.json" <<'PYVERIFY'
+          import json,sys,subprocess
+          d=json.load(open(sys.argv[1]))
+          assert set(d['platforms'])=={'amd64','arm64'}
+          for arch,m in d['platforms'].items():
+              # Pull each exact child independently, then load the stock-derived public archive.
+              child=d['public_index'].split('@')[0]+'@'+m['manifest_id']
+              subprocess.run(['docker','pull','--platform','linux/'+arch,child],check=True)
+              c=json.loads(subprocess.check_output(['docker','image','inspect',child]))[0]
+              assert c['Id']==m['image_id'] and c['Architecture']==arch and c['Config']['User']=='65534:65534'
+              assert c['Config']['Entrypoint']==['/app'] and not any(c['Config'].get(k) for k in ('Labels','Volumes','OnBuild','Cmd'))
+              subprocess.run(['docker','load','-i',sys.argv[1].rsplit('/',1)[0]+f'/sonoff-local-image-linux-{arch}.tar'],check=True)
+              c=json.loads(subprocess.check_output(['docker','image','inspect',m['repo_tag']]))[0]
+              assert c['Id']==m['image_id'] and c['Architecture']==arch and c['Config']['User']=='65534:65534'
+              print('PASS exact public pull and Docker archive load linux/'+arch+' config '+m['image_id'])
+          PYVERIFY
+          python3 ci/v1410/verify_image_licenses.py "$RUNNER_TEMP/control-archives"
+          printf 'Candidate image: %s\nSource revision: %s\n' "$REF" "$(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Read-back exact public candidate image contract
+        env:
+          DIGEST: ${{ steps.publish-control.outputs.digest }}
+          TP819_PROJECT: tp819-ci-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          set -euo pipefail
+          export TP819_CONTROL_STOCK_REF="ghcr.io/thingspanel/thingspanel-connector-sonoff-local@$DIGEST"
+          export TP819_CONTROL_STOCK_CONFIG=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["platforms"]["amd64"]["image_id"])' "$RUNNER_TEMP/control-archives/stock-archive-evidence.json")
+          export TP819_LAB_DIR="$RUNNER_TEMP/$TP819_PROJECT/stack"
+          export TP819_EVIDENCE="$RUNNER_TEMP/$TP819_PROJECT/evidence"
+          rc=0
+          sudo env "PATH=$PATH" "GITHUB_ACTIONS=$GITHUB_ACTIONS" "RUNNER_OS=$RUNNER_OS" "RUNNER_ARCH=$RUNNER_ARCH" "RUNNER_TEMP=$RUNNER_TEMP" "TP819_PROJECT=$TP819_PROJECT" "TP819_LAB_DIR=$TP819_LAB_DIR" "TP819_EVIDENCE=$TP819_EVIDENCE" "TP819_CONTROL_STOCK_REF=$TP819_CONTROL_STOCK_REF" "TP819_CONTROL_STOCK_CONFIG=$TP819_CONTROL_STOCK_CONFIG" GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=safe.directory "GIT_CONFIG_VALUE_0=$PWD" bash ci/v1410/run-control.sh || rc=$?
+          if sudo test -f "$TP819_EVIDENCE/acceptance.txt"; then
+            sudo chown "$(id -u):$(id -g)" "$(dirname "$TP819_LAB_DIR")" "$TP819_EVIDENCE" "$TP819_EVIDENCE/acceptance.txt"
+          fi
+          exit "$rc"
+      - name: Sanitized dual-architecture and exact packaged platform evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: P051-control-image-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/control-archives/stock-archive-evidence.json
+            ${{ runner.temp }}/control-archives/license-proof.json
+            ${{ runner.temp }}/tp819-ci-${{ github.run_id }}-${{ github.run_attempt }}/evidence/acceptance.txt
+          if-no-files-found: warn
+          retention-days: 30

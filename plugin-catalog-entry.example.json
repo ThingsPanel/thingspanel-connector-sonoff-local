@@ -1,8 +1,8 @@
 {
   "id": "sonoff-local",
-  "version": "1.0.0",
+  "version": "1.0.2",
   "kind": "service",
-  "description": "SONOFF OpenEdge local REST channel collection (read-only)",
+  "description": "SONOFF OpenEdge MINI-1GSP / PRO-2GSP monitoring and opt-in relay control",
   "image_id": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
   "image_platform": "linux/arm64",
   "entrypoint": "/app",
@@ -11,8 +11,7 @@
     "CONNECTOR_SERVICE_IDENTIFIER=sonoff-local",
     "CONNECTOR_INSTANCE_ID=sonoff-local-1",
     "THINGSPANEL_BACKEND_URL=http://backend:9999",
-    "TP_MQTT_BROKER=tcp://mosquitto:1883",
-    "SONOFF_ALLOWED_CIDRS=192.0.2.10/32"
+    "TP_MQTT_BROKER=tcp://mosquitto:1883"
   ],
   "health": {
     "port": 9001,
@@ -25,7 +24,7 @@
     "service_plugin": {
       "name": "sonoff-local",
       "service_type": 2,
-      "description": "SONOFF OpenEdge local REST channel collection (read-only)",
+      "description": "SONOFF OpenEdge MINI-1GSP / PRO-2GSP monitoring and opt-in relay control",
       "config": {
         "sub_topic_prefix": "plugin/sonoff-local/",
         "http_address": "{alias}:{http_port}"
@@ -34,5 +33,19 @@
   },
   "identity": {
     "token_env": "TP_PLUGIN_RUNTIME_TOKEN"
+  },
+  "env_user": {
+    "SONOFF_ALLOWED_CIDRS": {
+      "required": true,
+      "secret": false,
+      "description": "Operator-approved exact device/API CIDRs, comma separated; /0 forbidden; no management/metadata networks. Explicit value required.",
+      "pattern": "[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8])(?: *, *[0-9A-Fa-f:.]+/(?:[1-9]|[1-9][0-9]|1[01][0-9]|12[0-8]))*"
+    },
+    "SONOFF_CONTROL_ASSETS": {
+      "required": false,
+      "secret": false,
+      "description": "Exact operator-approved platform binding IDs to tenant_id/device_number/remote_id/endpoint map; disabled when empty; per-device control_enabled must also be true.",
+      "default": "{}"
+    }
   }
 }

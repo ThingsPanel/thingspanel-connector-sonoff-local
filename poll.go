@@ -275,10 +275,8 @@ func rpc(ctx context.Context, c pollConfig, client *http.Client, method string, 
 	if e != nil || len(raw) > max {
 		return nil, errors.New("RPC response size limit")
 	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.UseNumber()
-	var frame map[string]any
-	if dec.Decode(&frame) != nil || frame == nil || dec.Decode(new(any)) != io.EOF {
+	frame, decodeErr := strictObject(raw)
+	if decodeErr != nil {
 		return nil, errors.New("invalid RPC response JSON")
 	}
 	id, ok := number(frame["id"])

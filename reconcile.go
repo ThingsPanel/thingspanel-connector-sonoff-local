@@ -46,18 +46,19 @@ func startReconciliation(ctx context.Context, platform *sdk.PlatformClient, h *h
 func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler) error {
 	raw, err := platform.ServiceAccessList(ctx)
 	if err != nil {
+		h.revokeControl()
 		return err
 	}
 	var accesses []map[string]any
 	if len(raw) > 0 && string(raw) != "null" {
 		if err = json.Unmarshal(raw, &accesses); err != nil {
+			h.revokeControl()
 			return err
 		}
 	}
 	seen := map[string]bool{}
 	current, tokens := h.snapshot()
 	for _, access := range accesses {
-		voucher := parseMap(access["voucher"])
 		devices, _ := access["devices"].([]any)
 		for _, item := range devices {
 			dev, ok := item.(map[string]any)
@@ -68,11 +69,7 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 			if id == "" {
 				continue
 			}
-			cfg := clone(voucher)
-			protocol := parseMap(dev["protocol_config"])
-			// Device protocol JSON supplies identity only; credentials and site origin remain in tenant voucher.
-			cfg["remote_id"] = protocol["remote_id"]
-			cfg["device_number"] = protocol["device_number"]
+			cfg := controlConfig(access, dev)
 			deviceVoucher := parseMap(dev["voucher"])
 			token, _ := deviceVoucher["username"].(string)
 			if old, ok := current[id]; !ok || tokens[id] != token {
@@ -87,6 +84,7 @@ func reconcileOnce(ctx context.Context, platform *sdk.PlatformClient, h *handler
 				continue
 			}
 			seen[id] = true
+			h.applyEntitlement(id, dev, cfg, token)
 		}
 	}
 	for id := range current {
