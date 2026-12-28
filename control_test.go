@@ -19,6 +19,7 @@ import (
 
 	"github.com/ThingsPanel/thingspanel-connector-sonoff-local/internal/fixture"
 	mqtt "github.com/eclipse/paho.mqtt.golang"
+	"github.com/eclipse/paho.mqtt.golang/packets"
 	sdk "github.com/thingspanel/device-connector-sdk-go"
 )
 
@@ -348,5 +349,172 @@ func TestScopedMQTTEndToEnd(t *testing.T) {
 	case v := <-replies:
 		t.Fatalf("unexpected response %s", v)
 	default:
+	}
+}
+
+func TestGrantedQoS1(t *testing.T) {
+	f := commandPrefix + "svc-real/+"
+	for _, q := range []byte{0, 2, 0x80} {
+		if grantedQoS1(map[string]byte{f: q}, f) {
+			t.Fatal("invalid SUBACK accepted")
+		}
+	}
+	if grantedQoS1(map[string]byte{"wrong": 1}, f) || grantedQoS1(map[string]byte{f: 1, "other": 1}, f) {
+		t.Fatal("wrong subscription accepted")
+	}
+	if !grantedQoS1(map[string]byte{f: 1}, f) {
+		t.Fatal("valid QoS1 denied")
+	}
+}
+
+func TestStockFixtureLabMutationAndSeparateObserver(t *testing.T) {
+	for _, tc := range []struct {
+		model, remote string
+		channel       int
+		initial       bool
+	}{
+		{"MINI-1GSP", "channel:1", 1, true}, {"PRO-2GSP", "channel:1", 0, true}, {"PRO-2GSP", "channel:2", 1, false},
+	} {
+		t.Run(tc.model+tc.remote, func(t *testing.T) {
+			f := &fixture.Device{Model: tc.model, ControlLab: true}
+			s := httptest.NewServer(f)
+			defer s.Close()
+			pc := conf(t, s.URL)
+			allowed, _ := parseAllowCIDRs("127.0.0.1/32")
+			observe := func() (bool, int) {
+				r, e := http.Get(s.URL + "/__lab/control-observation")
+				if e != nil {
+					t.Fatal(e)
+				}
+				defer r.Body.Close()
+				var m map[string]struct {
+					Output bool
+					Writes int
+				}
+				if r.StatusCode != 200 || json.NewDecoder(r.Body).Decode(&m) != nil {
+					t.Fatal("observer failed")
+				}
+				v, ok := m[fmt.Sprint(tc.channel)]
+				if !ok {
+					t.Fatal("missing channel")
+				}
+				return v.Output, v.Writes
+			}
+			initial, w := observe()
+			if initial != tc.initial || w != 0 {
+				t.Fatal("unexpected initial fixture")
+			}
+			if e := performRelayControl(context.Background(), pc, allowed, fixture.MAC+"/"+tc.remote, !initial, func(context.Context) bool { return true }); e != nil {
+				t.Fatal(e)
+			}
+			got, w := observe()
+			if got == initial || w != 1 {
+				t.Fatal("actual harness independent state failure")
+			}
+			rows, e := poll(context.Background(), pc, client(pc), time.Now())
+			if e != nil {
+				t.Fatal(e)
+			}
+			want := float64(0)
+			if got {
+				want = 1
+			}
+			if v := findSample(t, rows, tc.remote).Values["output"]; v != want {
+				t.Fatal("poll did not independently read observed switch")
+			}
+		})
+	}
+	f := &fixture.Device{Model: "MINI-1GSP"}
+	s := httptest.NewServer(f)
+	defer s.Close()
+	r, e := http.Get(s.URL + "/__lab/control-observation")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer r.Body.Close()
+	if r.StatusCode != 404 {
+		t.Fatal("observer enabled without flag")
+	}
+}
+
+// The broker emits MQTT 3.1.1 SUBACK denial with nil library Error(), then
+// grants QoS1 after its simulated scope refresh. No command topic is sent.
+func TestRealPahoDeniedSubAckRetry(t *testing.T) {
+	l, e := net.Listen("tcp4", "127.0.0.1:0")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer l.Close()
+	serverDone := make(chan error, 1)
+	go func() {
+		c, e := l.Accept()
+		if e != nil {
+			serverDone <- e
+			return
+		}
+		defer c.Close()
+		_ = c.SetDeadline(time.Now().Add(10 * time.Second))
+		p, e := packets.ReadPacket(c)
+		if e != nil {
+			serverDone <- e
+			return
+		}
+		if _, ok := p.(*packets.ConnectPacket); !ok {
+			serverDone <- fmt.Errorf("not Connect")
+			return
+		}
+		a := packets.NewControlPacket(packets.Connack).(*packets.ConnackPacket)
+		if e = a.Write(c); e != nil {
+			serverDone <- e
+			return
+		}
+		for _, q := range []byte{0x80, 1} {
+			p, e = packets.ReadPacket(c)
+			if e != nil {
+				serverDone <- e
+				return
+			}
+			sub, ok := p.(*packets.SubscribePacket)
+			if !ok || len(sub.Topics) != 1 || sub.Topics[0] != commandPrefix+"svc-real/+" {
+				serverDone <- fmt.Errorf("unexpected subscription")
+				return
+			}
+			ack := packets.NewControlPacket(packets.Suback).(*packets.SubackPacket)
+			ack.MessageID = sub.MessageID
+			ack.ReturnCodes = []byte{q}
+			if e = ack.Write(c); e != nil {
+				serverDone <- e
+				return
+			}
+		}
+		// Let the client observe granted state before closing connection.
+		_ = c.SetDeadline(time.Now().Add(5 * time.Second))
+		_, _ = packets.ReadPacket(c)
+		serverDone <- nil
+	}()
+	c := mqtt.NewClient(mqtt.NewClientOptions().AddBroker("tcp://" + l.Addr().String()).SetClientID("tp819-suback-denial-test").SetCleanSession(true).SetAutoReconnect(false))
+	tok := c.Connect()
+	if !tok.WaitTimeout(3*time.Second) || tok.Error() != nil {
+		t.Fatal("connect test")
+	}
+	h := newHandler(sdk.ConnectorInfo{ServiceIdentifier: "sonoff-local"})
+	h.platform = sdk.NewPlatformClient(h.info, nil)
+	leaseCtx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	b := &binding{client: c, control: controlLease{number: "svc-real", ctx: leaseCtx}}
+	if e := h.subscribeControlLocked("binding", b); e == nil || b.control.subscribed {
+		t.Fatal("denied SUBACK falsely subscribed")
+	}
+	if e := h.subscribeControlLocked("binding", b); e != nil || !b.control.subscribed {
+		t.Fatalf("later QoS1 grant not accepted: %v", e)
+	}
+	c.Disconnect(100)
+	select {
+	case e := <-serverDone:
+		if e != nil {
+			t.Fatal(e)
+		}
+	case <-time.After(6 * time.Second):
+		t.Fatal("mock broker did not exit")
 	}
 }

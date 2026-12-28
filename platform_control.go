@@ -129,7 +129,8 @@ func (h *handler) subscribeControlLocked(id string, b *binding) error {
 	gen := b.generation
 	n := b.control.number
 	prefix := commandPrefix + n + "/"
-	t := c.Subscribe(prefix+"+", 1, func(got mqtt.Client, m mqtt.Message) {
+	filter := prefix + "+"
+	t := c.Subscribe(filter, 1, func(got mqtt.Client, m mqtt.Message) {
 		if got != c || m.Retained() || m.Duplicate() || len(m.Payload()) > 4096 || !strings.HasPrefix(m.Topic(), prefix) {
 			return
 		}
@@ -147,8 +148,18 @@ func (h *handler) subscribeControlLocked(id string, b *binding) error {
 	if !t.WaitTimeout(3*time.Second) || t.Error() != nil {
 		return errors.New("command subscription failed")
 	}
+	// MQTT 3.1.1 denied SUBACK (0x80) may have nil Paho token Error().
+	// Require exact granted QoS1 for the actual topic; retry on a later poll.
+	st, ok := t.(*mqtt.SubscribeToken)
+	if !ok || !grantedQoS1(st.Result(), filter) {
+		return errors.New("scoped command subscription not granted")
+	}
 	b.control.subscribed = true
 	return nil
+}
+func grantedQoS1(result map[string]byte, filter string) bool {
+	qos, ok := result[filter]
+	return ok && len(result) == 1 && qos == 1
 }
 func controlConfig(access, dev map[string]any) map[string]any {
 	cfg := clone(parseMap(access["voucher"]))

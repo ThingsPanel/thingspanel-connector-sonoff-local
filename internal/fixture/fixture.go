@@ -1,4 +1,4 @@
-// Synthetic OpenEdge RPC fixture. No actual device captures, no writes.
+// Synthetic OpenEdge RPC fixture. Control is restricted to explicit lab mode; no actual device captures.
 package fixture
 
 import (
@@ -6,9 +6,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"net"
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"sync/atomic"
 )
 
@@ -18,6 +20,11 @@ const Nonce = "fixtureSonoffNonce"
 
 type Device struct {
 	Model       string
+	MACAddress  string
+	ControlLab  bool
+	mu          sync.Mutex
+	output      map[int]bool
+	writes      map[int]int
 	Fault       atomic.Int64
 	Calls       atomic.Int64
 	StatusCalls atomic.Int64
@@ -52,6 +59,30 @@ type request struct {
 }
 
 func (d *Device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if r.URL.Path == "/__lab/control-observation" {
+		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+		if !d.ControlLab || r.Method != "GET" || net.ParseIP(ip) == nil || !net.ParseIP(ip).IsLoopback() {
+			w.WriteHeader(404)
+			return
+		}
+		observations := map[string]map[string]any{}
+		count, offset := 2, 0
+		if d.Model == "MINI-1GSP" {
+			count, offset = 1, 1
+		}
+		for i := 0; i < count; i++ {
+			ch := i + offset
+			on := i%2 == 0
+			if v, ok := d.output[ch]; ok {
+				on = v
+			}
+			observations[fmt.Sprint(ch)] = map[string]any{"output": on, "writes": d.writes[ch]}
+		}
+		_ = json.NewEncoder(w).Encode(observations)
+		return
+	}
 	d.Calls.Add(1)
 	if r.Method != http.MethodPost || r.URL.Path != "/rpc" || r.URL.RawQuery != "" {
 		d.Mismatches.Add(1)
@@ -63,13 +94,17 @@ func (d *Device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(400)
 		return
 	}
-	if req.Method != "Sonoff.GetDeviceInfo" && req.Method != "Switch.GetStatus" && req.Method != "Meter.GetStatus" {
+	if req.Method != "Sonoff.GetDeviceInfo" && req.Method != "Switch.GetStatus" && req.Method != "Meter.GetStatus" && !(d.ControlLab && req.Method == "Switch.Set" && (d.Model == "MINI-1GSP" || d.Model == "PRO-2GSP")) {
 		d.Mismatches.Add(1)
 		w.WriteHeader(405)
 		return
 	}
 	family := strings.ReplaceAll(strings.ToLower(d.Model), "-", "")
-	identity := "sonoff" + family + "-" + MAC
+	mac := d.MACAddress
+	if mac == "" {
+		mac = MAC
+	}
+	identity := "sonoff" + family + "-" + mac
 	mini := d.Model == "MINI-1GSP"
 	count := 1
 	offset := 1
@@ -90,7 +125,7 @@ func (d *Device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	frame := map[string]any{"src": identity, "dst": req.Src, "id": req.ID}
 	fault := d.Fault.Load()
 	if req.Method == "Sonoff.GetDeviceInfo" {
-		frame["result"] = map[string]any{"name": d.Model, "model": "SN-ESP32-" + d.Model + "-01", "id": identity, "mac": "aa:bb:cc:dd:ee:ff", "auth_en": fault != 1, "auth_domain": identity, "initial_password": fault != 1}
+		frame["result"] = map[string]any{"name": d.Model, "model": "SN-ESP32-" + d.Model + "-01", "id": identity, "mac": mac, "auth_en": fault != 1, "auth_domain": identity, "initial_password": fault != 1}
 	} else {
 		d.StatusCalls.Add(1)
 		ch, ok := req.Params["id"].(float64)
@@ -118,7 +153,25 @@ func (d *Device) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if req.Method == "Switch.GetStatus" {
-			frame["result"] = map[string]any{"id": ch, "on": logical%2 == 1}
+			on := logical%2 == 1
+			if v, ok := d.output[int(ch)]; ok && d.ControlLab {
+				on = v
+			}
+			frame["result"] = map[string]any{"id": ch, "on": on}
+		} else if req.Method == "Switch.Set" && d.ControlLab {
+			on, ok := req.Params["on"].(bool)
+			if !ok || len(req.Params) != 2 {
+				frame["error"] = map[string]any{"code": -32602}
+				_ = json.NewEncoder(w).Encode(frame)
+				return
+			}
+			if d.output == nil {
+				d.output = map[int]bool{}
+				d.writes = map[int]int{}
+			}
+			d.output[int(ch)] = on
+			d.writes[int(ch)]++
+			frame["result"] = map[string]any{}
 		} else {
 			v := map[string]any{"id": ch, "power": -32000 * logical, "voltage": 23050, "current": 120, "freq": 5000, "total_energy": 12345 * logical, "total_supply": 1500 * logical}
 			if logical == 1 {

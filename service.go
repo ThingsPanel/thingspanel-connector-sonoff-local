@@ -420,7 +420,7 @@ func (h *handler) publishLocked(id string, b *binding, payload map[string]any, o
 		b.client = c
 	}
 	if err := h.subscribeControlLocked(id, b); err != nil {
-		return err
+		slog.Warn("command subscription unavailable; monitoring continues")
 	}
 	send := func(topic string, msg []byte) error {
 		t := b.client.Publish(topic, 1, false, msg)
