@@ -1,0 +1,2 @@
+# 控制增量许可状态
+基线 LICENSE、LICENSE_SCOPE.md、NOTICE、licenses/ 全部保持不变。既有 LICENSE_SCOPE.md 的 Apache-2.0 grant 文本限定已实现的 P051 MINI-1GSP/PRO-2GSP read-only base。新增 control.go、platform_control.go、control_test.go 等原创新代码是该免费任务的候选增量；本文件不替权利人扩展旧 grant，不声明已获得该增量发布授权。发布前应由权利人确认：新增的 P051 指定两型号开关控制、测试与配套新文档可纳入第一方 Apache-2.0；排除第三方材料、厂商 API 权利、硬件认证、设备访问权限、其它型号和非免费/冻结项目。厂商原文仅链接和协议事实，不复制其文档/代码。继续保留 SDK v1.1.0 精确许可与所有 notices。

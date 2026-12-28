@@ -12,3 +12,7 @@ go test -race ./... ; go vet ./... ; go mod verify。可用 cmd/mock-service 合
 
 ## 1.0.1 stock installer compatibility test-only candidate
 Exact licensed baseline 45cc856fbe7bb940e280670e48f0b21719ee306f; no production Go source changes. Required operator-approved SONOFF_ALLOWED_CIDRS without defaults; /0 rejected; image UID:GID 65534:65534. Only unique test-only candidate tag. No approved main/tag, marketplace submission or production signing changed. MINI-1GSP and PRO-2GSP only; PRO-4GSP not validated.
+
+
+## 1.0.2 控制候选（未发布）
+本分支新增限定 MINI-1GSP / PRO-2GSP 的手动 on/off；默认仍为监测模式。只有明确勾选绑定控制、操作员独立白名单、当前后端托管身份授权同时成立时，才监听 stock CE 的该设备命令主题。无任意 RPC、toggle、定时、功率保护配置或其它型号操作；PRO-4GSP、T197 不在控制范围。详见 [控制候选配置与验收](docs/control-candidate.md)。该分支尚未通过官方 TP 1.4.10 实际控制或真机验收，不能作为正式新版本或移除现有线上 1.0.1 的只读说明。

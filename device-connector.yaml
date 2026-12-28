@@ -19,6 +19,8 @@ spec:
     SERVICE_SYNC_INTERVAL: "60s"
     # Operator must replace with actual approved device/API target CIDRs.
     SONOFF_ALLOWED_CIDRS: ""
+    # Optional exact stock platform binding IDs -> tenant/device_number/remote_id/endpoint. Default disabled.
+    SONOFF_CONTROL_ASSETS: ""
   resources:
     cpuRequest: "100m"
     memoryRequest: "64Mi"
