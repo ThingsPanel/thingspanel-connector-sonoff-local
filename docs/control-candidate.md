@@ -35,4 +35,4 @@ Go race、全部现有采集合成回归、独立模拟控制夹具：MINI 通�
 - 通过官方 install config 更新确切两绑定的 control assets，验证运行镜像与注入的确切配置；broker scope 更新。真实 CE-issued device MQTT credential 验证自己的 QoS1 scope grant、外国绑定及通配 scope 0x80 denial。Paho 回执 Error()==nil 不能代替实际 QoS1；如 scope 尚未同步，后续轮询重试订阅且不妨碍监测。
 - 两个型号经真正 CE native command API，获取并查询 durable command receipt；独立 fixture observer 验证各自精确通道实际变化仅一次、其它通道不受影响；同时通过真实 tenant API 检查 fresh current 和历史记录。控制前后原遥测链独立验证。
 - opted-out binding、foreign tenant、撤销 protocol opt-in 的命令都必须不成功且独立 fixture 未变化；最终原生解绑后刷新 broker scope，旧 credential/command scope 不再获得命令权限，删除 ID 的 command 不可提交。仅上传硬编码通过/失败门槛，真实凭据及原始日志不上传。
-- 本地已验实际控制 fixture（显式 lab flag，observer 仅 loopback）、独立 TCP MQTT SUBACK 0x80→1 测试、真实 loopback MQTT 与 mock SDK API、Go race/vet/build、Python/Bash/JSON/YAML 静态。没有远程推送，没有真实官方 stock CI 运行号，无真机/发布。需要审核完成后再远程触发，不能把这个测试定义当成测试结果。
+- 本地已验实际控制 fixture（显式 lab flag，observer 仅 loopback）、独立 TCP MQTT SUBACK 0x80→1 测试、真实 loopback MQTT 与 mock SDK API、Go race/vet/build、Python/Bash/JSON/YAML 静态。没有远程推送，没有真实官方 stock CI 运行号，无真机/发布。源代码增量授权详见 LICENSE_SCOPE.md，准许 draft-only 验证；不能把这个测试定义当成测试结果。
